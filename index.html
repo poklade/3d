@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tárgyalók 3D modell</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: nyugodt, építészeti bemutató – a modell beszél
+   IDEA: makett az asztalon, amit körbe lehet járni
+   PICTURE: a 3D modell tölti ki az első képernyőt, nézetváltó gombokkal
+   COLOUR and TYPE: fehér alap, metro-színek jelölésre (kék üveg, piros sprinkler, borostyán dugalj); Figtree
+   LAYOUT: cím + terület-fülek, alatta a nézőtér, alatta jelmagyarázat és adatok */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14171c,#eef0f3);--mut:light-dark(#5a616b,#a3aab4);--line:light-dark(#e3e5e8,#262b33);--chip:light-dark(#f2f3f5,#1a1f27);--blue:#0a5cff;--red:#e6261f;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mut);margin:0;max-width:70ch}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{font:600 15px Figtree,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.views button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.stage{position:relative;height:min(72vh,720px);min-height:380px;border-radius:14px;overflow:hidden;background:linear-gradient(#f4f6f8,#e4e8ec);margin:16px max(4vw,14px) 0;touch-action:none}
+:root[data-theme=dark] .stage{background:linear-gradient(#1c222b,#12161c)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .stage{background:linear-gradient(#1c222b,#12161c)}}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lab{position:absolute;transform:translate(-50%,-50%);font:600 13px Figtree,sans-serif;background:rgba(20,23,28,.82);color:#fff;padding:3px 9px;border-radius:12px;white-space:nowrap;pointer-events:none}
+.cap{position:absolute;font:600 13px Figtree,sans-serif;background:rgba(255,255,255,.9);color:#14171c;padding:3px 9px;border-radius:10px;pointer-events:none}
+.hint{position:absolute;right:12px;bottom:10px;font-size:13px;color:#5a616b;background:rgba(255,255,255,.8);padding:3px 10px;border-radius:10px;pointer-events:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:17px;margin:0 0 8px}
+.leg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;font-size:14px}
+.leg span{display:inline-block;width:18px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.facts{font-size:15px;margin:0;padding-left:18px}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="band" style="padding-bottom:0">
+  <h1>Tárgyalók 3D modellje</h1>
+  <p class="sub">Motherson iroda – 8 új üvegfalas tárgyaló, 4 területen. Forgasd ujjal vagy egérrel, vagy válassz kész nézetet.</p>
+  <div class="row" id="areas" role="group" aria-label="Terület"></div>
+  <div class="row views" id="views" role="group" aria-label="Nézőpont"></div>
+</div>
+<div class="stage" id="stage"><div class="hint" id="hint">húzás: forgatás · csípés/görgő: zoom</div></div>
+<div class="band grid">
+  <div class="card"><h2 id="aTitle">–</h2><ul class="facts" id="aFacts"></ul></div>
+  <div class="card"><h2>Jelmagyarázat</h2>
+    <div class="leg">
+      <div><span style="background:#9fd0e6;border:1px solid #6aa"></span>Új akusztikus üvegfal</div>
+      <div><span style="background:#f2f0ec;border:1px solid #ccc"></span>Meglévő fal</div>
+      <div><span style="background:#c8a97e"></span>Asztal</div>
+      <div><span style="background:#3f454d"></span>Szék</div>
+      <div><span style="background:#e6261f"></span>Sprinkler fej</div>
+      <div><span style="background:#ffb400"></span>3-as 16 A dugalj</div>
+      <div><span style="background:#fffbe6;border:1px solid #d9c66e"></span>LED lámpatest</div>
+      <div><span style="background:#c4c9cf"></span>Fan-coil</div>
+    </div>
+    <p class="note">A mennyezet nincs megjelenítve, hogy a belső tér látsszon; a mennyezeti elemek a helyükön, 3,0 m-en lebegnek. Koncepciómodell, méretek kb., a kiviteli tervben pontosítandók.</p>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const stage=document.getElementById('stage');
+const fail=()=>{stage.innerHTML='<p style="padding:24px">A 3D nézet nem tölthető be ebben a böngészőben.</p>';};
+if(!window.THREE){fail();}else{
+const T=THREE;
+const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.outputEncoding=T.sRGBEncoding;
+stage.prepend(renderer.domElement);
+const scene=new T.Scene();
+scene.add(new T.HemisphereLight(0xffffff,0xb9b2a6,0.75));
+const sun=new T.DirectionalLight(0xffffff,0.75);sun.position.set(-6,12,8);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:40});sun.shadow.bias=-0.0005;
+scene.add(sun);scene.add(sun.target);
+const cam=new T.PerspectiveCamera(45,1,0.05,200);
+const controls=T.OrbitControls?new T.OrbitControls(cam,renderer.domElement):null;
+if(controls){controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.495;controls.minDistance=0.3;controls.maxDistance=40;}
+
+const S=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.8,metalness:0},o));
+const M={floor:S('#dedbd4'),room:S('#bfc5cc'),room2:S('#c7ccd2'),wall:S('#f2f0ec'),ctx:S('#e2dfd9'),alu:S('#a0a8b2',{metalness:.6,roughness:.35}),
+glass:new T.MeshStandardMaterial({color:'#9fd0e6',transparent:true,opacity:.24,roughness:.05,metalness:.1,depthWrite:false,side:T.DoubleSide}),
+band:S('#7d93a5'),oak:S('#c8a97e',{roughness:.6}),leg:S('#2b2f35',{metalness:.5,roughness:.4}),chair:S('#3f454d'),screen:S('#0e1114',{roughness:.3}),
+socket:S('#ffb400'),spr:S('#e6261f'),led:S('#fffbe6',{emissive:'#fff3c4',emissiveIntensity:.6}),fan:S('#c4c9cf'),counter:S('#d6d2ca'),wb:S('#ffffff'),panel:S('#6f8a7e')};
+
+let world=new T.Group();scene.add(world);
+const labels=[];
+function B(x1,x2,y1,y2,z1,z2,m,sh=true){const g=new T.Mesh(new T.BoxGeometry(Math.abs(x2-x1),Math.abs(y2-y1),Math.abs(z2-z1)),m);g.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);if(sh&&m!==M.glass){g.castShadow=true;g.receiveShadow=true;}world.add(g);return g;}
+function seg(ax,f,a,b,y1,y2,th,m){return ax==='x'?B(a,b,y1,y2,f-th/2,f+th/2,m):B(f-th/2,f+th/2,y1,y2,a,b,m);}
+function wall(ax,f,a,b,h=3,m=M.wall){return seg(ax,f,a,b,0,h,0.12,m);}
+function label(t,x,y,z){const d=document.createElement('div');d.className='lab';d.textContent=t;stage.appendChild(d);labels.push({d,v:new T.Vector3(x,y,z)});}
+function glassWall(ax,f,t0,t1,out,doors=[]){
+  seg(ax,f,t0,t1,0,0.05,0.08,M.alu);seg(ax,f,t0,t1,2.95,3.0,0.08,M.alu);
+  let iv=[[t0,t1]];
+  doors.forEach(d=>{iv=iv.flatMap(([a,b])=>d>=b||d+1<=a?[[a,b]]:[[a,d],[d+1,b]].filter(([p,q])=>q-p>0.02));});
+  iv.forEach(([a,b])=>{const n=Math.max(1,Math.ceil((b-a)/1.25));for(let k=0;k<n;k++){const pa=a+(b-a)*k/n,pb=a+(b-a)*(k+1)/n;
+    seg(ax,f,pa,pb,0.05,2.95,0.014,M.glass);seg(ax,f,pa-0.012,pa+0.012,0.05,2.95,0.04,M.alu);}
+    seg(ax,f,b-0.012,b+0.012,0.05,2.95,0.04,M.alu);
+    seg(ax,f,a,b,0.88,0.94,0.02,M.band);seg(ax,f,a,b,1.47,1.53,0.02,M.band);});
+  doors.forEach(d=>{seg(ax,f,d,d+0.05,0,3,0.07,M.alu);seg(ax,f,d+0.95,d+1,0,3,0.07,M.alu);seg(ax,f,d+0.05,d+0.95,2.1,2.16,0.07,M.alu);
+    seg(ax,f,d+0.05,d+0.95,2.16,2.95,0.014,M.glass);
+    const g=new T.Group();const leaf=[new T.Mesh(new T.BoxGeometry(0.9,2.03,0.02),M.glass),new T.Mesh(new T.BoxGeometry(0.9,0.05,0.045),M.alu),new T.Mesh(new T.BoxGeometry(0.9,0.05,0.045),M.alu),new T.Mesh(new T.BoxGeometry(0.03,0.22,0.06),M.leg),new T.Mesh(new T.BoxGeometry(0.9,0.06,0.022),M.band)];
+    leaf[0].position.set(0.45,1.065,0);leaf[1].position.set(0.45,0.06,0);leaf[2].position.set(0.45,2.07,0);leaf[3].position.set(0.82,1.05,0);leaf[4].position.set(0.45,1.2,0);
+    leaf.forEach(m=>g.add(m));
+    if(ax==='x'){g.position.set(d+0.05,0,f);g.rotation.y=-out*0.55;}else{g.position.set(f,0,d+0.05);g.rotation.y=-Math.PI/2+out*0.55;}
+    world.add(g);});
+}
+function table(x,z,w,d,round=false){if(round){const t=new T.Mesh(new T.CylinderGeometry(w/2,w/2,0.04,40),M.oak);t.position.set(x,0.74,z);t.castShadow=t.receiveShadow=true;world.add(t);const l=new T.Mesh(new T.CylinderGeometry(0.05,0.05,0.72,12),M.leg);l.position.set(x,0.36,z);world.add(l);B(x-0.28,x+0.28,0,0.02,z-0.28,z+0.28,M.leg);return;}
+  B(x-w/2,x+w/2,0.72,0.76,z-d/2,z+d/2,M.oak);const lx=w/2-0.08,lz=d/2-0.08;[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>B(x+a*lx-0.025,x+a*lx+0.025,0,0.72,z+b*lz-0.025,z+b*lz+0.025,M.leg));}
+function chair(x,z,r){const g=new T.Group();const p=[[0.48,0.07,0.46,0,0.46,0,M.chair],[0.48,0.46,0.06,0,0.78,-0.22,M.chair],[0.05,0.42,0.05,0,0.22,0,M.leg],[0.5,0.03,0.06,0,0.02,0,M.leg],[0.06,0.03,0.5,0,0.02,0,M.leg]];
+  p.forEach(([w,h,d,px,py,pz,m])=>{const k=new T.Mesh(new T.BoxGeometry(w,h,d),m);k.position.set(px,py,pz);k.castShadow=true;g.add(k);});g.position.set(x,0,z);g.rotation.y=r;world.add(g);}
+function screenOn(ax,f,c,w,side){const h=w*0.5625;ax==='x'?B(c-w/2,c+w/2,1.25-h/2,1.25+h/2,f+side*0.065,f+side*0.11,M.screen):B(f+side*0.065,f+side*0.11,1.25-h/2,1.25+h/2,c-w/2,c+w/2,M.screen);}
+function socket(ax,f,c,side,y=0.3){ax==='x'?B(c-0.1,c+0.1,y-0.045,y+0.045,f+side*0.065,f+side*0.09,M.socket):B(f+side*0.065,f+side*0.09,y-0.045,y+0.045,c-0.1,c+0.1,M.socket);}
+function spr(x,z){const s=new T.Mesh(new T.CylinderGeometry(0.06,0.03,0.07,14),M.spr);s.position.set(x,2.93,z);world.add(s);}
+function led(x,z){B(x-0.3,x+0.3,2.96,2.99,z-0.3,z+0.3,M.led,false);}
+function fan(x,z,ax='x'){ax==='x'?B(x-0.5,x+0.5,2.88,2.98,z-0.3,z+0.3,M.fan):B(x-0.3,x+0.3,2.88,2.98,z-0.5,z+0.5,M.fan);}
+function floor(x1,x2,z1,z2,m){const g=B(x1,x2,-0.02,0,z1,z2,m);g.castShadow=false;}
+
+const AREAS={
+'IE-HR':{name:'1. IE-HR – 3 kis tárgyaló',facts:['Személyügyi / Ipari mérnökségi iroda közötti sáv, a lépcsőház mellett','T1 4,6 m² · T2 3,8 m² · T3 3,8 m², szélesség ≈2100 mm','Tárgyalónként: asztal 1000×700, 2 szék, 43" kijelző, 2 dugalj, 1 sprinkler','Üvegfal ≈11,7 fm / 35 m², 3 kifelé nyíló ajtó'],
+ c:[1.05,1,2.7],views:{bird:[[-4.6,6.4,9.4],[1,0.6,2.7]],top:[[1.05,11.5,2.72],[1.05,0,2.7]],corr:[[-3.4,1.6,4.6],[1.3,1.1,1.8]],inside:[[0.3,1.55,0.3],[2.1,1.05,1.25]]},
+ build(){floor(-3,4,-1,6.6,M.floor);[0,1.807,3.615].forEach((z,i)=>floor(0,2.1,z,z+1.807,i%2?M.room2:M.room));
+  wall('x',0,-2.5,2.16);wall('z',2.1,0,6.2);
+  B(2.16,3.8,0,0.18,0.3,5.6,M.ctx);for(let i=0;i<10;i++)B(2.16,3.8,0.18+i*0.17,0.35+i*0.17,0.3+i*0.53,0.83+i*0.53,M.ctx);
+  glassWall('z',0,0,5.422,-1,[0.12,1.927,3.735]);[1.807,3.615,5.422].forEach(z=>glassWall('x',z,0,2.1,1));
+  [0,1.807,3.615].forEach((z0,i)=>{const zc=z0+0.95;table(1.6,zc,1.0,0.7);chair(1.6,zc-0.55,0);chair(1.6,zc+0.55,Math.PI);screenOn('z',2.1,zc,0.96,-1);socket('z',2.1,zc+0.62,-1);socket('z',2.1,zc,-1,1.05);spr(0.9,zc);led(1.1,zc-0.1);label(['T1 · 4,6 m²','T2 · 3,8 m²','T3 · 3,8 m²'][i],1.05,3.25,zc);});
+  label('Személyügyi iroda / közlekedő',-1.6,1.3,2.7);label('Lépcsőház',3,2.2,3);}},
+'LOG-TC':{name:'2. LOG-TC – 1 nagyobb + 2 kis tárgyaló',facts:['Tréning centrum és Logisztikai iroda között, az A2 EI30 faltól balra','Nagy: 2846×2935 mm ≈8,4 m², 4 fő · K1, K2: 1960 mm széles ≈3,5 m², 2-2 fő','Nagy: Ø1200 kerek asztal, 55" kijelző · kicsik: 1000×700 asztal, 43" kijelző','Üvegfal ≈13,3 fm / 40 m², 3 kifelé nyíló ajtó'],
+ c:[1.4,1,3.3],views:{bird:[[8.6,6.8,9.8],[1.4,0.6,3.3]],top:[[1.45,13,3.32],[1.45,0,3.3]],corr:[[6.3,1.6,6.2],[1.3,1.1,2.6]],inside:[[2.6,1.55,0.35],[0.1,1.05,2.3]]},
+ build(){floor(-1.5,6,-0.6,7.4,M.floor);floor(0,2.846,0,2.935,M.room);floor(0.886,2.846,2.935,4.742,M.room2);floor(0.886,2.846,4.742,6.55,M.room);
+  wall('x',0,-1.5,5.5);wall('z',0,0,2.935);B(0,0.886,0,3,2.935,6.55,M.wall);wall('z',0,2.935,7,1.1,M.ctx);
+  glassWall('z',2.846,0,6.55,1,[1.85,3.68,5.48]);glassWall('x',2.935,0,2.846,1);glassWall('x',4.742,0.886,2.846,1);glassWall('x',6.55,0.886,2.846,1);
+  B(4.6,4.75,0,1.1,-0.1,7.2,M.ctx);
+  table(1.35,1.55,1.2,0,true);chair(1.35,0.83,0);chair(1.35,2.27,Math.PI);chair(0.63,1.55,Math.PI/2);chair(2.07,1.55,-Math.PI/2);screenOn('z',0,1.55,1.22,1);socket('z',0,2.35,1);socket('z',0,1.55,1,1.05);
+  spr(1.9,0.9);spr(0.8,2.3);led(1.35,0.9);led(1.35,2.2);fan(0.9,0.5,'x');label('Nagy · ≈8,4 m²',1.4,3.25,1.5);
+  [2.935,4.742].forEach((z0,i)=>{const zc=z0+0.9;table(1.4,zc,1.0,0.7);chair(1.4,zc-0.55,0);chair(1.4,zc+0.55,Math.PI);screenOn('z',0.886,zc,0.96,1);socket('z',0.886,zc+0.6,1);spr(2.2,zc);led(1.85,zc);label(['K1 · ≈3,5 m²','K2 · ≈3,5 m²'][i],1.85,3.25,zc);});
+  label('Vizesblokk',0.44,3.3,4.7);label('Tréning centrum / közlekedő',3.8,1.4,3.5);label('A2 EI30 fal',4.67,1.5,1);}},
+'GM-QA':{name:'3. GM-QA – közös tárgyaló',facts:['GM iroda és Quality iroda között, a köztes fal elhagyásával','~19,9 m², 6000 × ≈3300 mm, 9 fő','3600×1200 asztal kábelporttal, 75" kijelző, whiteboard','Üvegfal ≈9,3 fm / 28 m², 1 ajtó, 2 sprinkler, 2 fan-coil'],
+ c:[3,1,1.6],views:{bird:[[-3.4,6.6,-6.4],[3,0.5,1.6]],top:[[3,11,1.62],[3,0,1.6]],corr:[[7.9,1.6,-3.6],[2.6,1.1,1.6]],inside:[[5.7,1.55,0.3],[0.1,1.1,2.1]]},
+ build(){mtg(6.0,3.3,true);}},
+'QA-IM':{name:'4. QA-IM – közös tárgyaló',facts:['Quality és Fröccsöntő iroda között, a teakonyha mellett','~19,6 m², 6150 × ≈3200 mm, 8 fő','3600×1200 asztal kábelporttal, 75" kijelző, whiteboard','Üvegfal ≈9,35 fm / 28 m², 1 ajtó, 2 sprinkler, 2 fan-coil'],
+ c:[3,1,1.6],views:{bird:[[-3.4,6.6,-6.4],[3.1,0.5,1.6]],top:[[3.07,11,1.62],[3.07,0,1.6]],corr:[[8,1.6,-3.6],[2.7,1.1,1.6]],inside:[[5.85,1.55,0.3],[0.1,1.1,2.1]]},
+ build(){mtg(6.15,3.2,false);}}
+};
+function mtg(W,D,gm){floor(-2,W+1.6,-2.9,D+1.6,M.floor);floor(0,W,0,D,M.room);
+  wall('z',0,0,D);wall('x',D,0,W+0.06);wall('z',0,-2.85,0,1.1,M.ctx);wall('z',0,D,D+1.5,1.1,M.ctx);wall('x',D,-2,0,1.1,M.ctx);wall('x',-2.85,-2,W+1.4,1.1,M.ctx);
+  glassWall('x',0,0,W,-1,[W-1.2]);glassWall('z',W,0,D,1);
+  const zc=D/2,xc=W/2;table(xc,zc,3.6,1.2);B(xc-0.2,xc+0.2,0.76,0.77,zc-0.1,zc+0.1,M.leg);
+  [-1.35,-0.45,0.45,1.35].forEach(o=>{chair(xc+o,zc-0.85,0);chair(xc+o,zc+0.85,Math.PI);});if(gm)chair(xc+2.1,zc,-Math.PI/2);
+  screenOn('z',0,zc,1.66,1);socket('z',0,zc+1.05,1);socket('z',0,zc,1,1.05);B(xc+0.3,xc+2.4,0.9,2.0,D-0.08,D-0.06,M.wb);socket('x',D,xc-1.2,-1);
+  spr(W*0.3,zc-0.9);spr(W*0.7,zc+0.9);led(W*0.3,zc);led(W*0.7,zc);led(W*0.5,zc);fan(W*0.25,0.6);fan(W*0.72,0.6);
+  if(gm){table(W*0.5,-1.4,0.8,0,true);table(W*0.78,-1.4,0.8,0,true);chair(W*0.5,-2.0,0);chair(W*0.78,-2.0,0);}
+  else{B(0.1,3.0,0,0.9,-2.79,-2.2,M.counter);B(0.1,3.0,0.9,0.94,-2.79,-2.18,M.oak);B(0.1,3.0,1.5,2.2,-2.79,-2.45,M.counter);table(W*0.75,-1.5,0.8,0,true);}
+  label(gm?'GM-QA · ~19,9 m²':'QA-IM · ~19,6 m²',xc,3.3,zc);label(gm?'GM iroda':'Quality iroda',-1.2,1.3,zc);label(gm?'Pihenő sáv':'Teakonyha / pihenő',W*0.4,1.4,-1.5);label(gm?'Quality iroda':'Fröccsöntő iroda',xc,1.3,D+0.9);}
+
+const VIEWS=[['bird','Madártávlat'],['top','Felülnézet'],['corr','Közlekedőből'],['inside','Belülről'],['quad','4 nézet egyszerre']];
+let cur='GM-QA',view='bird',anim=null;
+const quadCams=[0,1,2,3].map(()=>new T.PerspectiveCamera(45,1,0.05,200));
+const caps=[];
+function build(){scene.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose();});world=new T.Group();scene.add(world);labels.forEach(l=>l.d.remove());labels.length=0;
+  const A=AREAS[cur];A.build();sun.target.position.set(...A.c);sun.position.set(A.c[0]-6,12,A.c[2]+8);
+  document.getElementById('aTitle').textContent=A.name;document.getElementById('aFacts').innerHTML=A.facts.map(f=>'<li>'+f+'</li>').join('');
+  ['bird','top','corr','inside'].forEach((k,i)=>{const [p,t]=A.views[k];quadCams[i].position.set(...p);quadCams[i].lookAt(...t);});
+  setView(view,true);}
+function setView(v,instant){view=v;const quad=v==='quad';caps.forEach(c=>c.style.display=quad?'block':'none');labels.forEach(l=>l.d.style.display=quad?'none':'block');
+  document.getElementById('hint').style.display=quad?'none':'block';if(controls)controls.enabled=!quad;
+  if(!quad){const [p,t]=AREAS[cur].views[v];const to={p:new T.Vector3(...p),t:new T.Vector3(...t)};
+    if(instant||!controls){cam.position.copy(to.p);if(controls)controls.target.copy(to.t);cam.lookAt(to.t);anim=null;}
+    else anim={fp:cam.position.clone(),ft:controls.target.clone(),to,s:performance.now()};}
+  document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));}
+const areasEl=document.getElementById('areas'),viewsEl=document.getElementById('views');
+areasEl.innerHTML=Object.keys(AREAS).map(k=>'<button data-a="'+k+'" aria-pressed="'+(k===cur)+'">'+k+'</button>').join('');
+viewsEl.innerHTML=VIEWS.map(([k,n])=>'<button data-v="'+k+'">'+n+'</button>').join('');
+areasEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.a;areasEl.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));build();});
+viewsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v);});
+VIEWS.slice(0,4).forEach(([k,n])=>{const c=document.createElement('div');c.className='cap';c.textContent=n;c.style.display='none';stage.appendChild(c);caps.push(c);});
+
+let W=1,H=1;
+const fit=()=>{W=stage.clientWidth;H=stage.clientHeight;renderer.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
+  quadCams.forEach(c=>{c.aspect=W/H;c.updateProjectionMatrix();});caps.forEach((c,i)=>{c.style.left=(i%2?W/2:0)+10+'px';c.style.top=(i<2?0:H/2)+10+'px';});};
+const ro=new ResizeObserver(fit);ro.observe(stage);fit();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tmp=new T.Vector3();
+function loop(now){requestAnimationFrame(loop);
+  if(anim){let k=reduce?1:Math.min(1,(now-anim.s)/700);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;cam.position.lerpVectors(anim.fp,anim.to.p,k);controls.target.lerpVectors(anim.ft,anim.to.t,k);if(k>=1)anim=null;}
+  if(view==='quad'){renderer.setScissorTest(true);quadCams.forEach((c,i)=>{const x=i%2?W/2:0,y=i<2?H/2:0;renderer.setViewport(x,y,W/2,H/2);renderer.setScissor(x,y,W/2,H/2);c.aspect=W/H;c.updateProjectionMatrix();renderer.render(scene,c);});renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);return;}
+  if(controls)controls.update();renderer.render(scene,cam);
+  labels.forEach(l=>{tmp.copy(l.v).project(cam);const vis=tmp.z<1&&Math.abs(tmp.x)<1.05&&Math.abs(tmp.y)<1.05;l.d.style.display=vis?'block':'none';if(vis){l.d.style.left=(tmp.x+1)/2*W+'px';l.d.style.top=(1-tmp.y)/2*H+'px';}});}
+build();requestAnimationFrame(loop);
+}}
+</script>
+</body>
+</html>
